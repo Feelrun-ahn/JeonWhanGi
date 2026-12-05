@@ -192,6 +192,17 @@ def parse_main(ws, days):
             p += span
         entry["p"] = periods
 
+# 반별 표 칸의 줄임말 → 페이지에 보일 이름
+CLASS_CELL = {
+    "자기주도학": "자기주도학습",
+    "합창": "합창연습",
+    "합창어울림2층": "합창연습 (2층 어울림마당)",
+    "합창시청각실": "합창 리허설 (1층 시청각실)",
+    "금융교육 (교실)": "금융교육",
+    "금융교육(교실)": "금융교육",
+    "굿네이(기후위기)": "굿네이버스 (기후위기)",
+}
+
 PERIOD_LABEL = re.compile(r"^\s*(\d)\s*(?:교시)?\s*(?:[~,]\s*(\d)\s*)?교시")
 
 def label_periods(text):
@@ -240,9 +251,19 @@ def parse_weekly(ws, days):
         bounds.append((c, end, k))
     # 학사 일정 줄
     sched_row = next((r for r in range(1, 12) if norm(ws.cell(r, 1).value) == "학사 일정"), None)
+    # 반별 표: B열에 'N월 N일' 제목 + 바로 아래 줄에 '1반, 2반, …' 머리줄
+    def class_cols(hdr):
+        cols = {}
+        for c in range(1, ws.max_column + 1):
+            hv = re.sub(r"\s", "", norm(ws.cell(hdr, c).value))
+            mm = re.match(r"^(\d+)(?:\.0)?반$", hv)
+            if mm:
+                cols[int(mm.group(1))] = c
+        return cols
+    class_tables = [r for r in range(1, ws.max_row)
+                    if re.search(r"\d+월\s*\d+일", norm(ws.cell(r, 2).value)) and len(class_cols(r + 1)) >= 10]
     # 상세 안내 영역: '교과선생님께' 아래부터 15반 표 전까지
-    table_row = next((r for r in range(1, ws.max_row + 1)
-                      if re.search(r"\d+월\s*\d+일.*1~4교시", norm(ws.cell(r, 2).value))), ws.max_row + 1)
+    table_row = class_tables[0] if class_tables else ws.max_row + 1
     for c0, c1, k in bounds:
         entry = days.setdefault(k, {})
         if sched_row:
@@ -285,28 +306,36 @@ def parse_weekly(ws, days):
                         guide.append(item)
         if not guide:
             entry.pop("guide")
-    # 반별 표 (스포츠·농구 경기 날 1~4교시)
-    for r in range(1, ws.max_row + 1):
+    # 반별 표 (스포츠·농구·금융교육·합창 이동 날)
+    top_of = {}
+    for mr in ws.merged_cells.ranges:
+        for rr in range(mr.min_row, mr.max_row + 1):
+            for cc in range(mr.min_col, mr.max_col + 1):
+                top_of[(rr, cc)] = (mr.min_row, mr.min_col)
+    def cell_val(rr, cc):
+        rr, cc = top_of.get((rr, cc), (rr, cc))
+        return re.sub(r"\s*/\s*", " ", one_line(ws.cell(rr, cc).value)).strip()
+    for r in class_tables:
         title = norm(ws.cell(r, 2).value)
         m = re.search(r"(\d+)월\s*(\d+)일", title)
-        if not (m and "1~4교시" in title):
-            continue
         k = dkey(int(m.group(1)), int(m.group(2)))
         hdr = r + 1
-        cols = {}
-        for c in range(1, ws.max_column + 1):
-            hv = re.sub(r"\s", "", norm(ws.cell(hdr, c).value))
-            mm = re.match(r"^(\d+)(?:\.0)?반?$", hv)
-            if mm:
-                cols[int(mm.group(1))] = c
+        cols = class_cols(hdr)
+        # '1~4교시' 표는 1~4교시만 참고용, 그 밖의 표는 적힌 교시 전부
+        max_rows = 4 if "1~4교시" in title else 9
+        rows = []
+        for rr in range(hdr + 1, min(hdr + 1 + max_rows, ws.max_row + 1)):
+            lp = label_periods(norm(ws.cell(rr, 1).value))
+            if not lp:
+                break
+            rows.append((rr, lp[0]))
         table = {}
         for cls, col in cols.items():
             per = {}
-            for rr in range(hdr + 1, hdr + 5):
-                lp = label_periods(norm(ws.cell(rr, 1).value))
-                v = norm(ws.cell(rr, col).value)
-                if lp and v:
-                    per[str(lp[0])] = pretty({"자기주도학": "자기주도학습", "합창": "합창연습"}.get(v, v))
+            for rr, p in rows:
+                v = cell_val(rr, col)
+                if v:
+                    per[str(p)] = pretty(CLASS_CELL.get(v, v))
             if per:
                 table[str(cls)] = per
         if table:

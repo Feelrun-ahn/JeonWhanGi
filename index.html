@@ -333,19 +333,25 @@ function periodsOf(v){
   const base=(v.p||[]).map(x=>({t:x.t,start:x.s,span:x.n,note:x.note||"",classes:x.stock||null}));
   const ov=v.byClass && v.byClass.c[String(myClass)];
   if(!ov) return base;
-  // 스포츠·농구 날: 반별 표대로 1~4교시를 바꿈
+  // 반별 표가 있는 날: 표에 적힌 교시만 우리 반 시간표대로 바꿈
+  const noteOf=t=>(t==="농구"||t==="스포츠")?"스포츠클럽 · 농구 경기 날 (반별 시간표)"
+    :/어울림|시청각실/.test(t)?"이 교시엔 교실 밖으로 이동 (반별 시간표)"
+    :/금융교육/.test(t)?"외부 강사 선생님이 교실로 오심 (반별 시간표)":"";
+  const ovPeriods=Object.keys(ov).map(Number);
   const out=[];
-  for(let p=1;p<=4;p++){
-    const old=base.find(x=>x.start<=p && p<x.start+x.span);
-    const t=ov[p] ?? (old?old.t:"");
-    out.push({t,start:p,span:1,classes:null,changed:!old||old.t!==t,
-      note:(t==="농구"||t==="스포츠")?"스포츠클럽 · 농구 경기 날 (반별 시간표)":""});
-  }
   for(const x of base){
-    if(x.start+x.span-1<=4) continue;
-    out.push(x.start<=4?{...x,start:5,span:x.start+x.span-5}:x);
+    const hit=ovPeriods.some(p=>x.start<=p && p<x.start+x.span);
+    if(!hit){ out.push(x); continue; }
+    for(let p=x.start;p<x.start+x.span;p++){
+      const t=ov[p] ?? x.t;
+      out.push({t,start:p,span:1,classes:null,changed:x.t!==t,note:noteOf(t)});
+    }
   }
-  return out;
+  for(const p of ovPeriods){
+    if(!base.some(x=>x.start<=p && p<x.start+x.span))
+      out.push({t:ov[p],start:p,span:1,classes:null,changed:true,note:noteOf(ov[p])});
+  }
+  return out.sort((a,b)=>a.start-b.start);
 }
 function guidesFor(v, x){
   if(x.changed) return [];
