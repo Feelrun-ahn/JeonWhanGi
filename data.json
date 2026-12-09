@@ -1,6 +1,6 @@
 {
  "source": "2026 목운중 전환기 일정 (구글 시트)",
- "updated": "2026-12-09T08:27:05.296Z",
+ "updated": "2026-12-09T14:38:11.844Z",
  "days": {
   "2026-11-09": {
    "all": {
@@ -1983,7 +1983,17 @@
      "p": [
       7
      ],
-     "t": "* 각반에서 합창연습합니다."
+     "t": "[교과] 체육 : 2개 영상을 시청합니다\nhttps://youtu.be/bBcSGUKJuZQ?\nsi=rvi8jZZaUAHgu-Ke",
+     "links": [
+      "https://youtu.be/bBcSGUKJuZQ?"
+     ]
+    },
+    {
+     "p": null,
+     "t": "https://youtu.be/bBcSGUKJuZQ?si=rvi8jZZaUAHgu-Ke",
+     "links": [
+      "https://youtu.be/bBcSGUKJuZQ?si=rvi8jZZaUAHgu-Ke"
+     ]
     },
     {
      "p": null,
